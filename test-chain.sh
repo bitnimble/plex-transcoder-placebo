@@ -11,14 +11,26 @@ fail=0
 
 GRAPH='[0:0]scale=w=3840:h=2160[1];[1]format=p010,tonemap=hable[2];[2]format=pix_fmts=nv12[3];[3][0]overlay[4];[4]hwupload[5]'
 
+# A genuine ELF stands in for the real transcoder, so the script-detection guard sees a
+# binary; echoing its args makes "did the chain reach it" observable. Not a copy of
+# /bin/echo: uutils ships that as a multicall binary, which refuses to run once renamed.
+STUB_DIR=$(mktemp -d); trap 'rm -rf "$STUB_DIR"' EXIT
+STUB="$STUB_DIR/transcoder"
+cc -x c -o "$STUB" - <<'EOF' || { echo "FAIL: cannot compile the stand-in transcoder"; exit 1; }
+#include <stdio.h>
+int main(int argc, char **argv) {
+    for (int i = 1; i < argc; i++) printf("%s%s", i > 1 ? " " : "", argv[i]);
+    putchar('\n');
+    return 0;
+}
+EOF
+
 setup() {
     SIM=$(mktemp -d)
     PLEXDIR="$SIM/plexdir"; MOD="$SIM/mod"
     mkdir -p "$PLEXDIR" "$MOD/bin" "$SIM/init"
-    # A genuine ELF stands in for the real transcoder, so the script-detection guard sees a
-    # binary; echoing its args makes "did the chain reach it" observable.
-    cp /bin/echo "$PLEXDIR/Plex Transcoder"
-    cp /bin/echo "$SIM/real_reference"
+    cp "$STUB" "$PLEXDIR/Plex Transcoder"
+    cp "$STUB" "$SIM/real_reference"
     install -m755 "$REPO/plex-transcoder-wrapper.sh" "$MOD/bin/wrapper.sh"
     # Stands in for the custom ffmpeg build; echoes the argv it was handed so the test can
     # assert the rewrite actually happened.
@@ -80,7 +92,7 @@ done
 # Plex updating in place drops a fresh stock binary over our wrapper; we must re-wrap it
 # rather than sit inert, and the stale chain target must be replaced.
 setup; boot placebo vaapi
-cp /bin/echo "$PLEXDIR/Plex Transcoder"
+cp "$STUB" "$PLEXDIR/Plex Transcoder"
 boot placebo vaapi
 check "plex updated in place"
 rm -rf "$SIM"

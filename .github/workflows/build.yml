@@ -90,7 +90,9 @@ jobs:
   build:
     needs: [check, lint]
     if: needs.check.outputs.build == 'true'
-    runs-on: ubuntu-latest
+    # Must match the Dockerfile's base: the memory regression loads the runner's lavapipe
+    # against the bundled libs, and a newer mesa needs symbols those lack.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -143,7 +145,7 @@ jobs:
           docker rm "$cid" >/dev/null
           LD_LIBRARY_PATH="$PWD/plex-placebo/lib" ./test-software-subtitles.py \
             --candidate ./plex-placebo/bin/Plex-Transcoder-placebo \
-            --icd /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+            --icd /usr/share/vulkan/icd.d/lvp_icd.json
 
       - name: Push
         run: |
