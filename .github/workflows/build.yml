@@ -71,6 +71,9 @@ jobs:
   # Cheap, and gates publishing: a broken wrapper or install guard would otherwise ship on
   # the next scheduled rebuild with nothing to catch it.
   lint:
+    needs: check
+    # !cancelled(): PRs skip check, and a skipped need would otherwise skip this too.
+    if: ${{ !cancelled() && needs.check.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
