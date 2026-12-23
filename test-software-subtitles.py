@@ -48,6 +48,8 @@ def exercise(binary, root, fixture):
             if process.poll() is None:
                 process.kill()
             process.wait()
+    if not peak:
+        raise RuntimeError("Never read the transcoder's RSS, so its memory use is unknown")
     progress = (root / "progress.txt").read_text()
     frames = re.findall(r"^frame=(\d+)$", progress, re.M)
     subtitles = "\n".join(p.read_text() for p in root.glob("subs*.ass"))
