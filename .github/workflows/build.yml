@@ -80,7 +80,7 @@ jobs:
       - name: shellcheck
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
-          shellcheck build.sh collect-libs.sh setup-branches.sh test-chain.sh test-rewrite.sh
+          shellcheck build.sh check-mod-manifest.sh collect-libs.sh setup-branches.sh test-chain.sh test-rewrite.sh
           # The wrapper is POSIX sh (dash in the container), the init script is bash.
           shellcheck -s sh plex-transcoder-wrapper.sh
           shellcheck -s bash root/etc/s6-overlay/s6-rc.d/init-mod-plex-placebo/run
@@ -151,11 +151,21 @@ jobs:
               --icd /usr/share/vulkan/icd.d/lvp_icd.json
           '
 
+      # Not `docker push`: since Docker 29 that publishes an OCI manifest, which the lsio mod
+      # loader cannot read, so containers silently start without the mod. v2s2 is the Docker
+      # format it asks for. Via an archive because skopeo's docker-daemon transport has a
+      # history of speaking an API version too old for the runner's Docker.
+      #
+      # latest only moves once the candidate has passed. The plex-<sha> tag goes last because
+      # the check job takes it to mean this source is fully published.
       - name: Push
         run: |
-          docker tag ${{ env.IMAGE }}:latest ${{ env.IMAGE }}:plex-${{ steps.src.outputs.sha }}
-          docker push ${{ env.IMAGE }}:latest
-          docker push ${{ env.IMAGE }}:plex-${{ steps.src.outputs.sha }}
+          docker save "$IMAGE:latest" -o image.tar
+          skopeo copy --format v2s2 docker-archive:image.tar "docker://$IMAGE:candidate"
+          ./check-mod-manifest.sh "$IMAGE:candidate"
+          for tag in latest "plex-${{ steps.src.outputs.sha }}"; do
+            skopeo copy "docker://$IMAGE:candidate" "docker://$IMAGE:$tag"
+          done
 
       - name: Summary
         run: |
