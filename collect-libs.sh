@@ -19,7 +19,7 @@ copy_deps() {
     out=$(ldd "$1" 2>/dev/null) || { echo "ERROR: ldd failed on $1"; exit 1; }
     # An unresolved dep prints "libfoo.so => not found", which has no /-prefixed field and
     # would otherwise vanish silently -- shipping a bundle that dies at runtime instead.
-    if printf '%s\n' "$out" | grep -q 'not found'; then
+    if grep -q 'not found' <<< "$out"; then
         echo "ERROR: unresolved dependency for $1:"
         printf '%s\n' "$out" | grep 'not found'
         exit 1
@@ -27,7 +27,7 @@ copy_deps() {
     printf '%s\n' "$out" | awk '{for(i=1;i<=NF;i++) if($i ~ /^\//) print $i}' | sort -u |
     while read -r lib; do
         base=$(basename "$lib")
-        echo "$base" | grep -qE "$EXCLUDE" && continue
+        grep -qE "$EXCLUDE" <<< "$base" && continue
         [ -f "$lib" ] || continue
         cp -nL "$lib" "$OUT/lib/" || { echo "ERROR: failed to bundle $lib"; exit 1; }
     done

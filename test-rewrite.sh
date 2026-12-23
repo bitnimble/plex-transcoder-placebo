@@ -133,7 +133,7 @@ expect_curve "720p output" \
 out=$(PLACEBO_TRANSCODER="$T/custom" "$T/Plex Transcoder" \
       -metadata "title=learning tonemap=hable" \
       -filter_complex "${PRE}format=p010,tonemap=hable${POST}" 2>&1)
-if printf '%s' "$out" | grep -q 'title=learning tonemap=hable'; then
+if grep -q 'title=learning tonemap=hable' <<< "$out"; then
     echo "  ok: unrelated arg preserved"
 else
     echo "FAIL: -metadata value was rewritten"; fail=1
@@ -167,7 +167,7 @@ zc=$(PLACEBO_TRANSCODER="$T/custom" "$T/Plex Transcoder" \
      -hwaccel:0 vaapi -i /tmp/in.mkv -filter_complex "$PLEX_GRAPH" -map '[5]' 2>&1)
 
 check_zc() {
-    if printf '%s' "$zc" | grep -q -- "$2"; then
+    if grep -q -- "$2" <<< "$zc"; then
         echo "  ok: $1"
     else
         echo "FAIL [zerocopy]: $1"; fail=1
